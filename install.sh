@@ -9,7 +9,7 @@ PANEL_DOMAIN_IN="${PANEL_DOMAIN:-}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 logi() { printf '[fresk-install] %s\n' "$*"; }
-diei() { printf '[fresk-install] ERROR: %s\n' "$*" >&2; exit "${1:-1}"; }
+diei() { local c=1; if [[ "${1:-}" =~ ^[0-9]+$ ]]; then c="$1"; shift; fi; printf '[fresk-install] ERROR (code %s): %s\n' "$c" "$*" >&2; exit "$c"; }
 
 [[ "${EUID:-$(id -u)}" -eq 0 ]] || diei 3 "Ejecuta como root: sudo ./install.sh"
 
@@ -752,6 +752,7 @@ if [[ -f "$SSHD_DROPIN_SRC" ]]; then
   mkdir -p /etc/ssh/sshd_config.d
   TMP_SSHD="$(mktemp)"
   cp "$SSHD_DROPIN_SRC" "$TMP_SSHD"
+  mkdir -p /run/sshd && chmod 0755 /run/sshd
   # Instalar provisionalmente para sshd -t
   if [[ -f "$SSHD_DROPIN_DST" ]]; then
     cp -a "$SSHD_DROPIN_DST" "${SSHD_DROPIN_DST}.bak.fresk" 2>/dev/null || true

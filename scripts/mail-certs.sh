@@ -26,10 +26,18 @@ DOVE=/etc/dovecot/conf.d/98-fresk-ssl.conf
 mkdir -p "$PF_DIR"
 
 TMP_SNI="$(mktemp)"; TMP_DOVE="$(mktemp)"
+# Dovecot 2.4+ usa ssl_server_cert_file; 2.3 (Ubuntu 24.04/Debian 12) usa ssl_cert = </ruta
+_DV="$(dovecot --version 2>/dev/null | awk '{print $1}')"
+_DMAJ="$(printf '%s' "$_DV" | cut -d. -f1)"; _DMIN="$(printf '%s' "$_DV" | cut -d. -f2)"
+if [[ "${_DMAJ:-2}" -ge 3 ]] || [[ "${_DMAJ:-2}" -eq 2 && "${_DMIN:-3}" -ge 4 ]]; then
+  DV_CERT='ssl_server_cert_file = '; DV_KEY='ssl_server_key_file = '
+else
+  DV_CERT='ssl_cert = <'; DV_KEY='ssl_key = <'
+fi
 {
   echo "# Generado por Flesk (flesk mail certs) — no editar"
-  echo "ssl_server_cert_file = $DEF_CERT"
-  echo "ssl_server_key_file = $DEF_KEY"
+  echo "${DV_CERT}$DEF_CERT"
+  echo "${DV_KEY}$DEF_KEY"
 } > "$TMP_DOVE"
 echo "# Generado por Flesk (flesk mail certs): <nombre> <clave> <cadena>" > "$TMP_SNI"
 N=0
@@ -40,7 +48,7 @@ while IFS= read -r d; do
   for h in mail smtp imap pop; do
     if cert_covers "$c" "$h.$d"; then
       printf '%s %s %s\n' "$h.$d" "$k" "$c" >> "$TMP_SNI"
-      printf 'local_name %s {\n  ssl_server_cert_file = %s\n  ssl_server_key_file = %s\n}\n' "$h.$d" "$c" "$k" >> "$TMP_DOVE"
+      printf 'local_name %s {\n  %s%s\n  %s%s\n}\n' "$h.$d" "$DV_CERT" "$c" "$DV_KEY" "$k" >> "$TMP_DOVE"
       N=$((N + 1))
     fi
   done
